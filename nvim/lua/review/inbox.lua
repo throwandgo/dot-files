@@ -34,18 +34,12 @@ M.queries = {
     q = WAITING .. "repo:metropolis-io/web user-review-requested:@me",
     skip_accepted = true,
   },
-  {
-    label = "you",
-    hl = "DiagnosticWarn",
-    q = WAITING .. "repo:metropolis-io/site user-review-requested:@me",
-    skip_accepted = true,
-  },
-  -- the team stays requested after round robin picks someone, so this is LNE's whole queue
+  -- On site only LNE's queue matters, whoever round robin picked (the team stays requested after
+  -- it picks someone, so this is LNE's whole queue).
   {
     label = "LNE",
     hl = "DiagnosticInfo",
-    q = WAITING
-      .. ("repo:metropolis-io/site team-review-requested:%s/%s -user-review-requested:@me"):format(TEAM.org, TEAM.slug),
+    q = WAITING .. ("repo:metropolis-io/site team-review-requested:%s/%s"):format(TEAM.org, TEAM.slug),
     skip_accepted = true,
   },
 }

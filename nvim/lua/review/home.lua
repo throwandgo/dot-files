@@ -123,7 +123,7 @@ function M.launchers()
     "r",
     "Reviews waiting",
     detail(function(c)
-      return { { c.you, ACCENT.you, "for you" }, { c.team, ACCENT.team, "more for LNE" } }
+      return { { c.you, ACCENT.you, "for you" }, { c.team, ACCENT.team, "for LNE" } }
     end)
   )
   local agent = item("\u{f4b8}", ACCENT.agent, "a", "Agent session", { { "copilot", hl = ACCENT.agent } })
