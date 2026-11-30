@@ -2,7 +2,9 @@
 -- repos) and your own open PRs (the homepage). A PR matching several queries keeps the first
 -- query's label (direct asks beat team asks). Only PRs active in the last `M.DAYS` days count:
 -- anything quieter is parked, and skipping it keeps the lists short and the searches fast. A review
--- ask is done once anyone on LNE has approved, so those drop out (search can't filter on that).
+-- ask is done once the owning team has accepted it: GitHub's reviewDecision is APPROVED (site
+-- requires a code-owner team's approval, web any approval) or anyone on LNE approved, so those drop
+-- out, as do drafts (search can't filter on approvals, and drafts are re-checked client-side).
 local gh = require("review.gh")
 local util = require("review.util")
 
@@ -21,7 +23,8 @@ local WAITING = OPEN .. "draft:false -author:@me "
 ---@field q string full GitHub search query
 ---@field threads? boolean also count unresolved review threads (heavy: keep to short lists)
 ---@field first? integer rows to fetch (default 100; 0 = count only)
----@field skip_team_approved? boolean drop PRs whose latest review from a TEAM member approves
+---@field skip_accepted? boolean drop drafts and PRs already accepted (reviewDecision APPROVED
+--- or a TEAM member's latest review approves)
 
 ---@type review.inbox.Query[]
 M.queries = {
@@ -29,13 +32,13 @@ M.queries = {
     label = "you",
     hl = "DiagnosticWarn",
     q = WAITING .. "repo:metropolis-io/web user-review-requested:@me",
-    skip_team_approved = true,
+    skip_accepted = true,
   },
   {
     label = "you",
     hl = "DiagnosticWarn",
     q = WAITING .. "repo:metropolis-io/site user-review-requested:@me",
-    skip_team_approved = true,
+    skip_accepted = true,
   },
   -- the team stays requested after round robin picks someone, so this is LNE's whole queue
   {
@@ -43,7 +46,7 @@ M.queries = {
     hl = "DiagnosticInfo",
     q = WAITING
       .. ("repo:metropolis-io/site team-review-requested:%s/%s -user-review-requested:@me"):format(TEAM.org, TEAM.slug),
-    skip_team_approved = true,
+    skip_accepted = true,
   },
 }
 
@@ -152,7 +155,7 @@ function M.search(queries, opts)
   local since = " updated:>=" .. os.date("!%Y-%m-%d", os.time() - M.DAYS * 86400)
   local team = ""
   for i, q in ipairs(queries) do
-    if q.skip_team_approved then
+    if q.skip_accepted then
       team = ('team: organization(login: "%s") { team(slug: "%s") { members(first: 100) { nodes { login } } } }'):format(
         TEAM.org,
         TEAM.slug
@@ -160,14 +163,15 @@ function M.search(queries, opts)
     end
     local extra = table.concat({
       q.threads and THREADS or "",
-      q.skip_team_approved and APPROVALS or "",
+      q.skip_accepted and APPROVALS or "",
       opts.details and DETAILS or "",
     }, " ")
     parts[#parts + 1] = ("q%d: search(query: %q, type: ISSUE, first: %d) { %s }"):format(
       i,
       q.q .. since,
       q.first or 100,
-      opts.count and ("issueCount nodes { ... on PullRequest { url %s } }"):format(extra) or FIELDS:format(extra)
+      opts.count and ("issueCount nodes { ... on PullRequest { url isDraft reviewDecision %s } }"):format(extra)
+        or FIELDS:format(extra)
     )
   end
   local query = ("query {\n  viewer { login }\n%s\n%s\n}"):format(team, table.concat(parts, "\n"))
@@ -176,7 +180,10 @@ function M.search(queries, opts)
   for _, m in ipairs(data.team and data.team.team and data.team.team.members.nodes or {}) do
     members[m.login] = true
   end
-  local function team_approved(pr)
+  local function accepted(pr)
+    if pr.isDraft or pr.reviewDecision == "APPROVED" then
+      return true
+    end
     for _, r in ipairs(pr.latestOpinionatedReviews and pr.latestOpinionatedReviews.nodes or {}) do
       if r.state == "APPROVED" and r.author and members[r.author.login] then
         return true
@@ -192,7 +199,7 @@ function M.search(queries, opts)
       util.notify(("%s: showing %d of %d PRs"):format(q.q, #res.nodes, res.issueCount), vim.log.levels.WARN)
     end
     for _, pr in ipairs(res.nodes) do
-      if q.skip_team_approved and team_approved(pr) then
+      if q.skip_accepted and accepted(pr) then
         counts[i] = counts[i] - 1
       elseif not opts.count and pr.url and not seen[pr.url] then
         seen[pr.url] = true
@@ -221,13 +228,13 @@ function M.mine(opts)
   return M.search({ M.mine_query }, opts)
 end
 
---- Queue sizes for the homepage, in one request. Review queues need their rows to drop the ones
---- LNE already approved; the rest are count-only.
+--- Queue sizes for the homepage, in one request. Review queues need their rows to drop drafts and
+--- already-accepted PRs; the rest are count-only.
 ---@return { mine: integer, you: integer, team: integer }
 function M.counts()
   local queries = vim.list_extend({ M.mine_query }, M.queries)
   queries = vim.tbl_map(function(q)
-    return vim.tbl_extend("force", q, { first = q.skip_team_approved and 100 or 0 })
+    return vim.tbl_extend("force", q, { first = q.skip_accepted and 100 or 0 })
   end, queries)
   local _, counts = M.search(queries, { count = true })
   local r = { mine = counts[1], you = 0, team = 0 }
