@@ -4,12 +4,8 @@ set -eo pipefail
 
 rm -rf ~/.config/nvim 2>/dev/null
 rm -rf ~/.config/starship.toml 2>/dev/null
-rm -rf ~/.config/aerospace 2>/dev/null
-
-mkdir -p ~/.config/aerospace
 
 ln -s ~/.config/home-manager/nvim ~/.config/nvim
-ln -s ~/.config/home-manager/aerospace.toml ~/.config/aerospace/aerospace.toml 2>/dev/null
 ln -s ~/.config/home-manager/starship.toml ~/.config/starship.toml 2>/dev/null
 
 # Detect what machine we're on to apply the correct home-manager config.
