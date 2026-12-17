@@ -199,6 +199,7 @@ in
     coreutils # gnu core utilities
     devenv # nix dev env
     fd # better find
+    fga-lsp # openfga language server and tree-sitter grammar
     fx # interactive jq
     fzf # fuzzy finding across projects
     git-absorb # better git fixup
@@ -234,6 +235,9 @@ in
   # TypeScript 7 (native Go port) for nvim's language server: ~10x faster to load a project than
   # tsserver. Kept off PATH so repos keep running their own pinned `tsc`.
   home.file.".local/share/tsgo".source = pkgs.unstable.typescript;
+
+  # Tree-sitter parser and queries for OpenFGA (.fga and YAML store tests), appended to nvim rtp.
+  home.file.".local/share/fga-nvim".source = "${pkgs.fga-lsp}/share/fga-nvim";
 
   programs.direnv = {
     enable = true;

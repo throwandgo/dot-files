@@ -162,6 +162,73 @@
                   mainProgram = "claude-code-transcripts";
                 };
               };
+
+              # not yet packaged in nixpkgs: https://github.com/MRocholl/openfga-tooling
+              # Bundles fga-lsp (cross-module go-to-definition, references, hover,
+              # symbols, rename, formatting, and 3-pass OpenFGA validation) plus the
+              # compiled tree-sitter-fga Neovim parser and queries under share/fga-nvim.
+              fga-lsp = prev.buildGoModule rec {
+                pname = "fga-lsp";
+                version = "0.1.3";
+
+                src = prev.fetchFromGitHub {
+                  owner = "MRocholl";
+                  repo = "openfga-tooling";
+                  rev = "3c46632b427cfa3473665478aa27dcd14d5e5487";
+                  hash = "sha256-pfHYpTJ/pm527tXUkTBdvuskrp2t3U4ppCHCB84Xsp8=";
+                };
+
+                modRoot = "fga-lsp";
+                subPackages = [ "." ];
+                proxyVendor = true;
+                env.GOWORK = "off";
+
+                vendorHash = "sha256-jK4eCUm6TP2DynRLTw7eD4CvTfjmsbN6Y99MPJ+a/JQ=";
+
+                # Upstream only recognizes literal `fga.mod`, while repos like site use
+                # named module manifests such as `metropolis.fga.mod`.
+                postPatch = ''
+                  substituteInPlace fga-lsp/internal/analysis/document.go \
+                    --replace-fail \
+                      'case base == "fga.mod":' \
+                      'case base == "fga.mod" || strings.HasSuffix(base, ".fga.mod"):'
+
+                  substituteInPlace fga-lsp/internal/analysis/index.go \
+                    --replace-fail \
+                      'candidate := filepath.Join(dir, "fga.mod")
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate
+		}' \
+                      'candidate := filepath.Join(dir, "fga.mod")
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate
+		}
+		if matches, err := filepath.Glob(filepath.Join(dir, "*.fga.mod")); err == nil && len(matches) > 0 {
+			return matches[0]
+		}'
+
+                  substituteInPlace fga-lsp/internal/diag/store.go \
+                    --replace-fail '	"path/filepath"' "" \
+                    --replace-fail \
+                      'if filepath.Base(store.ModelPath) == "fga.mod" {' \
+                      'if analysis.KindOf(store.ModelPath) == analysis.KindModFile {'
+                '';
+
+                postInstall = ''
+                  tsDir="$( [ -d ../tree-sitter-fga ] && echo ../tree-sitter-fga || echo tree-sitter-fga )"
+                  mkdir -p "$out/share/fga-nvim/parser" "$out/share/fga-nvim/queries/fga" "$out/share/fga-nvim/queries/yaml"
+                  $CC -shared -fPIC -O2 -I "$tsDir/src" "$tsDir/src/parser.c" -o "$out/share/fga-nvim/parser/fga.so"
+                  cp "$tsDir"/queries/*.scm "$out/share/fga-nvim/queries/fga/"
+                  cp "$tsDir/editors/nvim/queries/yaml/injections.scm" "$out/share/fga-nvim/queries/yaml/"
+                '';
+
+                meta = {
+                  description = "OpenFGA language server and Tree-sitter grammar";
+                  homepage = "https://github.com/MRocholl/openfga-tooling";
+                  license = prev.lib.licenses.mit;
+                  mainProgram = "fga-lsp";
+                };
+              };
             })
           ];
         };

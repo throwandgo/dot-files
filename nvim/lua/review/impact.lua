@@ -6,10 +6,15 @@ local util = require("review.util")
 
 local M = {}
 
-local EXT = { scala = "scala", sc = "scala", java = "java", proto = "proto" }
+local EXT = { scala = "scala", sc = "scala", java = "java", proto = "proto", fga = "fga" }
 
 -- One pattern per entry; invalid ones (grammar drift) are skipped individually.
 local PATTERNS = {
+  fga = {
+    "(type_definition name: (identifier) @name) @def",
+    "(relation_definition name: (identifier) @name) @def",
+    "(condition name: (identifier) @name) @def",
+  },
   scala = {
     "(class_definition name: (_) @name) @def",
     "(object_definition name: (_) @name) @def",
