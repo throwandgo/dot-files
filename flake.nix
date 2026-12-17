@@ -96,6 +96,43 @@
                 };
               };
 
+              # not yet packaged in nixpkgs: https://grok.com/product/bot
+              # Release feed: https://api2.cursor.sh/updates/api/download/stable/darwin-arm64/sand
+              grok-bot = prev.stdenvNoCC.mkDerivation rec {
+                pname = "grok-bot";
+                version = "1.11.3";
+
+                src = prev.fetchurl {
+                  url = "https://downloads.cursor.com/grokbot/stable/darwin-arm64/${version}/Grok_Bot_${version}.dmg";
+                  hash = "sha256-3jnr8IAClhxZr7vsWiy2A+KABNjByx73X/sMjRnsauE=";
+                };
+
+                nativeBuildInputs = [ final.unstable._7zz ];
+
+                unpackPhase = ''
+                  runHook preUnpack
+                  7zz x -snld "$src"
+                  runHook postUnpack
+                '';
+
+                dontBuild = true;
+                dontStrip = true; # preserve Apple notarized code signature
+
+                installPhase = ''
+                  runHook preInstall
+                  mkdir -p "$out/Applications"
+                  cp -R "Grok Bot.app" "$out/Applications/"
+                  runHook postInstall
+                '';
+
+                meta = {
+                  description = "AI teammates that work across your apps and tools";
+                  homepage = "https://grok.com/product/bot";
+                  license = prev.lib.licenses.unfree;
+                  platforms = [ "aarch64-darwin" ];
+                };
+              };
+
               # not yet packaged in nixpkgs: https://github.com/sirmalloc/ccstatusline
               # a single bun-bundled ESM file with no runtime deps, so we just
               # install the prebuilt npm artifact and wrap it with node.

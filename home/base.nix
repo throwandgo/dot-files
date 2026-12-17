@@ -182,6 +182,7 @@ in
 
   home.packages = with pkgs; [
     unstable.code-cursor # AI code editor
+    grok-bot # AI teammates desktop app
     firefox # browser
     obsidian # notes
     unstable.spotify # music streaming; unstable to lag less behind the client's self-updates
