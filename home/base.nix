@@ -1,8 +1,8 @@
 { pkgs, lib, config, inputs, ... }:
 
 let
-  # Copilot's "default" mode uses the terminal's Base-16/ANSI palette. WezTerm
-  # supplies that palette through its Catppuccin Frappe color scheme.
+  # Copilot's "default" mode uses the terminal's Base-16/ANSI palette. Ghostty
+  # supplies that palette through its Catppuccin Frappe theme.
   copilotTheme = "default";
 
   # Hide the native footer fields because Copilot renders them at opposite ends
@@ -217,7 +217,6 @@ in
     selene # fast lua linter
     ripgrep # better grep
     tig # better git cli
-    wezterm # terminal emulator
     zoxide # cd with memory
 
     unstable.neovim # editor
@@ -247,6 +246,31 @@ in
     };
   };
 
+  programs.ghostty = {
+    enable = true;
+    package = pkgs.unstable.ghostty-bin;
+    enableZshIntegration = true;
+    settings = {
+      font-family = "Hasklug Nerd Font";
+      font-style = "Med";
+      font-size = 14;
+      adjust-cell-height = "20%";
+      theme = "Catppuccin Frappe";
+      cursor-style = "block";
+      cursor-style-blink = false;
+      shell-integration-features = "no-cursor";
+      confirm-close-surface = false;
+      window-padding-x = 6;
+      window-padding-y = 6;
+      keybind = [
+        "ctrl+shift+n=toggle_fullscreen"
+        "super+r=reload_config"
+        "ctrl+shift+{=move_tab:-1"
+        "ctrl+shift+}=move_tab:1"
+      ];
+    };
+  };
+
   programs.starship.enable = true;
 
   # dev env manager (outside of nix); unstable because repo mise plugins track recent releases
@@ -271,7 +295,7 @@ in
   # `ccstatusline --config /tmp/cc.json` and copy the result back here.
   home.file.".config/ccstatusline/settings.json".text = builtins.toJSON {
     version = 3; # matches ccstatusline's CURRENT_VERSION, so it never rewrites this file
-    # Catppuccin Frappe (matching wezterm.lua) as "hex:RRGGBB" -- note ccstatusline
+    # Catppuccin Frappe (matching Ghostty) as "hex:RRGGBB" -- note ccstatusline
     # wants the hex: prefix and no leading '#'. The built-in named colors resolve to
     # a fixed ansi256 palette that is far too dark against Frappe's #303446 base
     # (brightBlack lands at 1.69:1, magenta at 1.87:1). These all clear 5:1.
