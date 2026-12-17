@@ -1,5 +1,34 @@
 { config, pkgs, ... }:
 
+let
+  logDir = "${config.home.homeDirectory}/Library/Logs";
+  infraDir = "${config.home.homeDirectory}/site/metropolis/infrastructure";
+
+  ensureLocalDevDbs = pkgs.writeShellScript "ensure-local-dev-dbs" ''
+    set -euo pipefail
+    export PATH="${pkgs.orbstack}/bin:/usr/bin:/bin"
+
+    # Skip quietly when OrbStack/Docker isn't running.
+    if ! docker info >/dev/null 2>&1; then
+      exit 0
+    fi
+
+    for service in postgres mysql; do
+      if [[ "$(docker inspect -f '{{.State.Running}}' "$service" 2>/dev/null || true)" == "true" ]]; then
+        continue
+      fi
+
+      composeFile="${infraDir}/''${service}/docker-compose.yaml"
+      if [[ -f "$composeFile" ]]; then
+        docker compose \
+          --file="$composeFile" \
+          --project-name="$service" \
+          up -d --wait --no-recreate \
+          || echo "failed to start $service" >&2
+      fi
+    done
+  '';
+in
 {
   imports = [ ./base.nix ./zoekt.nix ];
 
@@ -50,6 +79,21 @@
       name = "Austin Benavides";
       email = "7328768+throwandgo@users.noreply.github.com";
       signingkey = "5B7E0BFE597FC4AF";
+    };
+  };
+
+  # Keep shared local dev DBs up whenever OrbStack is running so sbt bloopInstall
+  # doesn't race on `docker compose up` across subprojects.
+  launchd.agents.local-dev-dbs = {
+    enable = true;
+    config = {
+      ProgramArguments = [ "${ensureLocalDevDbs}" ];
+      RunAtLoad = true;
+      StartInterval = 60;
+      ProcessType = "Background";
+      LowPriorityIO = true;
+      StandardErrorPath = "${logDir}/local-dev-dbs.log";
+      StandardOutPath = "${logDir}/local-dev-dbs.log";
     };
   };
 }
