@@ -181,6 +181,7 @@ in
   };
 
   home.packages = with pkgs; [
+    unstable.code-cursor # AI code editor
     firefox # browser
     obsidian # notes
     unstable.spotify # music streaming; unstable to lag less behind the client's self-updates
