@@ -71,9 +71,63 @@ local function resolve(st, findings)
   return findings
 end
 
+-- Dismissals are local only (GitHub never sees the findings). They're kept per PR rather than per head, keyed by
+-- path and message, so re-running the agent after a push doesn't bring back what you already dismissed.
+local function dismissed_file(st)
+  return vim.fs.joinpath(
+    vim.fn.stdpath("cache"),
+    "review",
+    "agent",
+    ("%s-%s-%d-dismissed.json"):format(st.owner, st.name, st.number)
+  )
+end
+
+---@param f review.Finding
+function M.key(f)
+  return f.path .. "\0" .. f.message
+end
+
+---@return table<string, true>
+local function dismissed(st)
+  if not st.dismissed then
+    local ok, data = pcall(function()
+      return vim.json.decode(table.concat(vim.fn.readfile(dismissed_file(st)), "\n"))
+    end)
+    st.dismissed = {}
+    for _, k in ipairs(ok and type(data) == "table" and data or {}) do
+      st.dismissed[k] = true
+    end
+  end
+  return st.dismissed
+end
+
+function M.is_dismissed(st, f)
+  return dismissed(st)[M.key(f)] == true
+end
+
+--- Findings still to review (not dismissed).
+---@return review.Finding[]
+function M.pending(st)
+  return vim.tbl_filter(function(f)
+    return not M.is_dismissed(st, f)
+  end, st.findings or {})
+end
+
+local apply
+
+--- Dismiss the finding, or restore it if already dismissed; refreshes diagnostics, quickfix and the panel.
+function M.toggle_dismissed(st, f)
+  local d = dismissed(st)
+  d[M.key(f)] = not d[M.key(f)] or nil
+  local file = dismissed_file(st)
+  vim.fn.mkdir(vim.fs.dirname(file), "p")
+  vim.fn.writefile({ vim.json.encode(vim.tbl_keys(d)) }, file)
+  apply(st)
+end
+
 function M.diagnostics(st, rel)
   local ret = {}
-  for _, f in ipairs(st.findings or {}) do
+  for _, f in ipairs(M.pending(st)) do
     if f.path == rel then
       ret[#ret + 1] = {
         lnum = f.lnum - 1,
@@ -90,16 +144,16 @@ end
 
 --- Finding on the given lines, used to prefill a comment.
 function M.at(st, rel, l1, l2)
-  for _, f in ipairs(st.findings or {}) do
+  for _, f in ipairs(M.pending(st)) do
     if f.path == rel and f.lnum >= l1 - 1 and f.lnum <= l2 + 1 then
       return f
     end
   end
 end
 
-local function apply(st)
+function apply(st)
   local items = {}
-  for _, f in ipairs(st.findings) do
+  for _, f in ipairs(M.pending(st)) do
     items[#items + 1] = {
       filename = vim.fs.joinpath(st.root, f.path),
       lnum = f.lnum,
@@ -169,10 +223,10 @@ function M.start(st, opts)
         apply(st)
       end
       util.notify(
-        ("Agent finished PR #%d in %ds: %d findings (in the review panel)"):format(
+        ("Agent finished PR #%d in %ds: %d findings to review (f in the review panel)"):format(
           st.number,
           (vim.uv.hrtime() - started) / 1e9,
-          #st.findings
+          #M.pending(st)
         )
       )
     end)
