@@ -89,6 +89,12 @@ end
 --- Open the PR diff (merge-base → worktree) in a new tab, which becomes the review tab. The panel
 --- replaces diffview's own file list.
 function M.open_view(st, path)
+  if not vim.uv.cwd() then
+    -- diffview resolves --selected-file against uv.cwd() before opening the tab; a deleted cwd crashes it
+    local global = vim.fn.getcwd(-1, -1)
+    local dir = (global ~= "" and vim.uv.fs_stat(global)) and global or vim.env.HOME or st.root
+    vim.cmd.cd(vim.fn.fnameescape(dir))
+  end
   vim.cmd(
     ("DiffviewOpen %s -C%s --selected-file=%s"):format(
       st.merge_base,
