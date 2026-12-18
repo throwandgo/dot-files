@@ -174,6 +174,10 @@ let
   '';
 in
 {
+  imports = [ ./disk-gc.nix ];
+
+  services.diskGc.enable = true;
+
   home.sessionVariables = {
     EDITOR = "nvim";
     TIG_EDITOR = "nvim";

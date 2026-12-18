@@ -40,6 +40,14 @@ in
     ];
   };
 
+  services.diskGc = {
+    docker.enable = true;
+    worktrees.repos = [
+      "${config.home.homeDirectory}/site"
+      "${config.home.homeDirectory}/web"
+    ];
+  };
+
   home.packages = with pkgs; [
     awscli2 # aws cli
     chess-tui # terminal chess against Stockfish
